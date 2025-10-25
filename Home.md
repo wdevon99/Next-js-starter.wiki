@@ -1,5 +1,4 @@
 # Next.js Full-Stack Starter Template
-
 ## Table of Contents
 
 1. [Overview](#overview)
@@ -12,13 +11,27 @@
 8. [Authentication](#authentication)
 9. [Database Setup](#database-setup)
 10. [Styling](#styling)
-11. [Development](#development)
-12. [Building for Production](#building-for-production)
-13. [Deployment](#deployment)
-14. [API Routes](#api-routes)
-15. [Best Practices](#best-practices)
-16. [Troubleshooting](#troubleshooting)
-17. [Contributing](#contributing)
+11. [Components](#components)
+    - [CreateTodoModal](#createtodomodal)
+    - [TodosCard](#todoscard)
+    - [TodosProgressCard](#todosprogresscard)
+12. [Pages](#pages)
+    - [Home](#home)
+    - [Dashboard](#dashboard)
+13. [Utilities](#utilities)
+    - [connectToDB](#connecttodb)
+14. [Middleware](#middleware)
+15. [Development](#development)
+16. [Building for Production](#building-for-production)
+17. [Deployment](#deployment)
+18. [API Routes](#api-routes)
+    - [GET](#get)
+    - [POST](#post)
+    - [PUT](#put)
+    - [DELETE](#delete)
+19. [Best Practices](#best-practices)
+20. [Troubleshooting](#troubleshooting)
+21. [Contributing](#contributing)
 
 ---
 
@@ -467,6 +480,112 @@ export default function AntDesignExample() {
 }
 ```
 
+---
+
+## Components
+
+### CreateTodoModal
+
+A reusable modal component for creating new todo items. This component uses Ant Design's Modal and Form components.
+
+**Location**: `src/components/todos/CreateTodoModal.tsx`
+
+**Usage**:
+
+```tsx
+import CreateTodoModal from '@/components/todos/CreateTodoModal';
+
+export default function TodosPage() {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const handleCreateTodo = async (values: TodoFormValues) => {
+    // Handle todo creation
+    await createTodo(values);
+    setIsModalOpen(false);
+  };
+
+  return (
+    <>
+      <Button onClick={() => setIsModalOpen(true)}>Create Todo</Button>
+      <CreateTodoModal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleCreateTodo}
+      />
+    </>
+  );
+}
+```
+
+**Props**:
+- `open` (boolean): Controls modal visibility
+- `onClose` (function): Callback when modal is closed
+- `onSubmit` (function): Callback when form is submitted
+
+### TodosCard
+
+A card component that displays a list of todo items with interactive features like marking as complete, editing, and deleting.
+
+**Location**: `src/components/todos/TodosCard.tsx`
+
+**Usage**:
+
+```tsx
+import TodosCard from '@/components/todos/TodosCard';
+
+export default function Dashboard() {
+  const [todos, setTodos] = useState([]);
+
+  return (
+    <TodosCard
+      todos={todos}
+      onToggleComplete={handleToggleComplete}
+      onDelete={handleDelete}
+      onEdit={handleEdit}
+    />
+  );
+}
+```
+
+**Props**:
+- `todos` (array): Array of todo objects
+- `onToggleComplete` (function): Callback to toggle todo completion status
+- `onDelete` (function): Callback to delete a todo
+- `onEdit` (function): Callback to edit a todo
+
+### TodosProgressCard
+
+A visual card component that displays todo completion statistics using charts and progress indicators.
+
+**Location**: `src/components/todos/TodosProgressCard.tsx`
+
+**Usage**:
+
+```tsx
+import TodosProgressCard from '@/components/todos/TodosProgressCard';
+
+export default function Dashboard() {
+  const todoStats = {
+    total: 10,
+    completed: 6,
+    pending: 4,
+    completionRate: 60
+  };
+
+  return <TodosProgressCard stats={todoStats} />;
+}
+```
+
+**Props**:
+- `stats` (object): Todo statistics including total, completed, pending counts
+- `showChart` (boolean, optional): Whether to display the progress chart
+
+**Features**:
+- Visual progress bar
+- Completion percentage
+- Color-coded status indicators
+- Responsive design
+
 ### Customizing Ant Design Theme
 
 ```tsx
@@ -488,6 +607,275 @@ export default function RootLayout({ children }) {
   );
 }
 ```
+
+---
+
+## Pages
+
+### Home
+
+The main landing page of the application. This is the entry point for unauthenticated users.
+
+**Location**: `src/app/page.tsx`
+
+**Features**:
+- Hero section with call-to-action
+- Feature highlights
+- Authentication options
+- Responsive design
+
+**Example**:
+
+```tsx
+// src/app/page.tsx
+export default function Home() {
+  return (
+    <main>
+      <section className="hero">
+        <h1>Welcome to Next.js Starter</h1>
+        <p>Build full-stack applications faster</p>
+        <div className="cta-buttons">
+          <Button type="primary" href="/dashboard">
+            Get Started
+          </Button>
+          <Button href="/api/auth/signin">
+            Sign In
+          </Button>
+        </div>
+      </section>
+      
+      <section className="features">
+        {/* Feature cards */}
+      </section>
+    </main>
+  );
+}
+```
+
+### Dashboard
+
+The main dashboard page for authenticated users. Displays user-specific data and provides access to core application features.
+
+**Location**: `src/app/dashboard/page.tsx`
+
+**Features**:
+- Protected route (requires authentication)
+- User profile display
+- Todo management interface
+- Statistics and progress tracking
+
+**Example**:
+
+```tsx
+// src/app/dashboard/page.tsx
+import { getServerSession } from 'next-auth';
+import { redirect } from 'next/navigation';
+import TodosCard from '@/components/todos/TodosCard';
+import TodosProgressCard from '@/components/todos/TodosProgressCard';
+
+export default async function Dashboard() {
+  const session = await getServerSession();
+
+  if (!session) {
+    redirect('/api/auth/signin');
+  }
+
+  return (
+    <div className="dashboard">
+      <h1>Welcome, {session.user?.name}</h1>
+      
+      <div className="dashboard-grid">
+        <TodosProgressCard />
+        <TodosCard />
+      </div>
+    </div>
+  );
+}
+```
+
+---
+
+## Utilities
+
+### connectToDB
+
+A utility function that establishes and manages the MongoDB database connection with connection pooling and caching.
+
+**Location**: `src/lib/db.ts`
+
+**Usage**:
+
+```typescript
+import connectToDB from '@/lib/db';
+
+// In API routes or server components
+export async function GET() {
+  try {
+    await connectToDB();
+    // Perform database operations
+    const data = await Model.find({});
+    return NextResponse.json({ data });
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Database error' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+**Implementation**:
+
+```typescript
+// src/lib/db.ts
+import mongoose from 'mongoose';
+
+const MONGODB_URI = process.env.MONGODB_URI!;
+
+let cached = global.mongoose;
+
+if (!cached) {
+  cached = global.mongoose = { conn: null, promise: null };
+}
+
+async function connectToDB() {
+  if (cached.conn) {
+    return cached.conn;
+  }
+
+  if (!cached.promise) {
+    const opts = {
+      bufferCommands: false,
+    };
+
+    cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongoose) => {
+      console.log('✅ Connected to MongoDB');
+      return mongoose;
+    });
+  }
+
+  try {
+    cached.conn = await cached.promise;
+  } catch (e) {
+    cached.promise = null;
+    throw e;
+  }
+
+  return cached.conn;
+}
+
+export default connectToDB;
+```
+
+**Features**:
+- Connection caching to prevent multiple connections
+- Automatic reconnection handling
+- Error handling and logging
+- Type-safe with TypeScript
+
+---
+
+## Middleware
+
+### middleware
+
+Next.js middleware function that runs before requests are completed. Used for authentication checks, redirects, and request processing.
+
+**Location**: `src/middleware.ts`
+
+**Usage**:
+
+```typescript
+// src/middleware.ts
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { getToken } from 'next-auth/jwt';
+
+export async function middleware(request: NextRequest) {
+  const token = await getToken({
+    req: request,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
+
+  const { pathname } = request.nextUrl;
+
+  // Allow requests to these paths without authentication
+  if (
+    pathname.startsWith('/api/auth') ||
+    pathname === '/' ||
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/static')
+  ) {
+    return NextResponse.next();
+  }
+
+  // Redirect to sign-in if not authenticated
+  if (!token && pathname.startsWith('/dashboard')) {
+    const signInUrl = new URL('/api/auth/signin', request.url);
+    signInUrl.searchParams.set('callbackUrl', pathname);
+    return NextResponse.redirect(signInUrl);
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    /*
+     * Match all request paths except for:
+     * - _next/static (static files)
+     * - _next/image (image optimization files)
+     * - favicon.ico (favicon file)
+     * - public folder
+     */
+    '/((?!_next/static|_next/image|favicon.ico|public).*)',
+  ],
+};
+```
+
+**Common Use Cases**:
+
+1. **Authentication Protection**:
+```typescript
+export async function middleware(request: NextRequest) {
+  const token = await getToken({ req: request });
+  
+  if (!token) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+  
+  return NextResponse.next();
+}
+```
+
+2. **Role-Based Access Control**:
+```typescript
+export async function middleware(request: NextRequest) {
+  const token = await getToken({ req: request });
+  
+  if (request.nextUrl.pathname.startsWith('/admin')) {
+    if (token?.role !== 'admin') {
+      return NextResponse.redirect(new URL('/unauthorized', request.url));
+    }
+  }
+  
+  return NextResponse.next();
+}
+```
+
+3. **Custom Headers**:
+```typescript
+export async function middleware(request: NextRequest) {
+  const response = NextResponse.next();
+  response.headers.set('X-Custom-Header', 'value');
+  return response;
+}
+```
+
+**Configuration**:
+- `matcher`: Specifies which routes the middleware applies to
+- Supports pattern matching with wildcards
+- Can be configured per route or globally
 
 ---
 
@@ -611,6 +999,100 @@ pm2 startup
 ---
 
 ## API Routes
+
+### HTTP Method Constants
+
+The template uses standard HTTP method handlers for API routes. Next.js supports the following methods:
+
+#### GET
+
+The `GET` method handler is used to retrieve data from the server.
+
+```typescript
+// src/app/api/users/route.ts
+import { NextRequest, NextResponse } from 'next/server';
+
+export async function GET(request: NextRequest) {
+  try {
+    // Fetch data from database or external API
+    const users = await fetchUsers();
+    return NextResponse.json({ users });
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to fetch users' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+#### POST
+
+The `POST` method handler is used to create new resources or submit data.
+
+```typescript
+// src/app/api/users/route.ts
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const newUser = await createUser(body);
+    return NextResponse.json({ user: newUser }, { status: 201 });
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to create user' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+#### PUT
+
+The `PUT` method handler is used to update existing resources completely.
+
+```typescript
+// src/app/api/users/[id]/route.ts
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const body = await request.json();
+    const updatedUser = await updateUser(params.id, body);
+    return NextResponse.json({ user: updatedUser });
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to update user' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+#### DELETE
+
+The `DELETE` method handler is used to remove resources.
+
+```typescript
+// src/app/api/users/[id]/route.ts
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    await deleteUser(params.id);
+    return NextResponse.json(
+      { message: 'User deleted successfully' },
+      { status: 200 }
+    );
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to delete user' },
+      { status: 500 }
+    );
+  }
+}
+```
 
 ### Creating API Routes
 
